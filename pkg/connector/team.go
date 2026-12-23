@@ -12,6 +12,8 @@ import (
 	batonEntitlement "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	batonGrant "github.com/conductorone/baton-sdk/pkg/types/grant"
 	batonResource "github.com/conductorone/baton-sdk/pkg/types/resource"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type teamBuilder struct {
@@ -129,19 +131,19 @@ func isTeamMember(team *client.Team, username string) bool {
 // Grant implements the entitlement grant operation.
 func (o *teamBuilder) Grant(ctx context.Context, principal *v2.Resource, entitlement *v2.Entitlement) ([]*v2.Grant, annotations.Annotations, error) {
 	if principal == nil || principal.Id == nil {
-		return nil, nil, fmt.Errorf("principal is nil or has nil id")
+		return nil, nil, status.Error(codes.InvalidArgument, "principal is nil or has nil id")
 	}
 	if entitlement == nil || entitlement.Resource == nil || entitlement.Resource.Id == nil {
-		return nil, nil, fmt.Errorf("entitlement is nil or has nil resource")
+		return nil, nil, status.Error(codes.InvalidArgument, "entitlement is nil or has nil resource")
 	}
 	if principal.Id.ResourceType != userResourceType.Id {
-		return nil, nil, fmt.Errorf("cannot grant team membership to non-user resource type: %s", principal.Id.ResourceType)
+		return nil, nil, status.Errorf(codes.InvalidArgument, "cannot grant team membership to non-user resource type: %s", principal.Id.ResourceType)
 	}
 
 	teamName := entitlement.Resource.Id.Resource
 	username := principal.Id.Resource
 	if teamName == "" || username == "" {
-		return nil, nil, fmt.Errorf("team name and principal id must be non-empty")
+		return nil, nil, status.Error(codes.InvalidArgument, "team name and principal id must be non-empty")
 	}
 
 	team, err := o.client.GetTeam(ctx, o.orgName, teamName)
@@ -163,19 +165,19 @@ func (o *teamBuilder) Grant(ctx context.Context, principal *v2.Resource, entitle
 // Revoke implements the entitlement revoke operation.
 func (o *teamBuilder) Revoke(ctx context.Context, grant *v2.Grant) (annotations.Annotations, error) {
 	if grant == nil || grant.Principal == nil || grant.Principal.Id == nil {
-		return nil, fmt.Errorf("grant is nil or has nil principal")
+		return nil, status.Error(codes.InvalidArgument, "grant is nil or has nil principal")
 	}
 	if grant.Entitlement == nil || grant.Entitlement.Resource == nil || grant.Entitlement.Resource.Id == nil {
-		return nil, fmt.Errorf("grant has nil entitlement or resource")
+		return nil, status.Error(codes.InvalidArgument, "grant has nil entitlement or resource")
 	}
 	if grant.Principal.Id.ResourceType != userResourceType.Id {
-		return nil, fmt.Errorf("cannot revoke team membership from non-user resource type: %s", grant.Principal.Id.ResourceType)
+		return nil, status.Errorf(codes.InvalidArgument, "cannot revoke team membership from non-user resource type: %s", grant.Principal.Id.ResourceType)
 	}
 
 	teamName := grant.Entitlement.Resource.Id.Resource
 	username := grant.Principal.Id.Resource
 	if teamName == "" || username == "" {
-		return nil, fmt.Errorf("team name and principal id must be non-empty")
+		return nil, status.Error(codes.InvalidArgument, "team name and principal id must be non-empty")
 	}
 
 	team, err := o.client.GetTeam(ctx, o.orgName, teamName)

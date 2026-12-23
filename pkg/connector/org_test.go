@@ -13,6 +13,8 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	batonEntitlement "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	batonGrant "github.com/conductorone/baton-sdk/pkg/types/grant"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type recordedOrgRequest struct {
@@ -209,6 +211,7 @@ func TestOrgBuilderGrant(t *testing.T) {
 		user              string
 		entitlementSlug   string
 		wantErrContains   string
+		wantErrCode       codes.Code
 		wantAlreadyExists bool
 		wantRequests      []recordedOrgRequest
 	}{
@@ -243,12 +246,14 @@ func TestOrgBuilderGrant(t *testing.T) {
 			user:            "charlie",
 			entitlementSlug: entitlementSlugAdmin,
 			wantErrContains: `user "charlie" is not a member of organization "acme"`,
+			wantErrCode:     codes.FailedPrecondition,
 		},
 		{
 			name:            "member grant for non-member returns clear error",
 			user:            "charlie",
 			entitlementSlug: entitlementSlugMember,
 			wantErrContains: `user "charlie" is not a member of organization "acme"`,
+			wantErrCode:     codes.FailedPrecondition,
 		},
 	}
 
@@ -266,6 +271,9 @@ func TestOrgBuilderGrant(t *testing.T) {
 			if tc.wantErrContains != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErrContains) {
 					t.Fatalf("expected error containing %q, got %v", tc.wantErrContains, err)
+				}
+				if tc.wantErrCode != codes.OK && status.Code(err) != tc.wantErrCode {
+					t.Errorf("status.Code(err) = %v, want %v", status.Code(err), tc.wantErrCode)
 				}
 			} else if err != nil {
 				t.Fatalf("unexpected error: %v", err)

@@ -13,6 +13,8 @@ import (
 	batonEntitlement "github.com/conductorone/baton-sdk/pkg/types/entitlement"
 	batonGrant "github.com/conductorone/baton-sdk/pkg/types/grant"
 	batonResource "github.com/conductorone/baton-sdk/pkg/types/resource"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -93,15 +95,15 @@ func (o *orgBuilder) orgRoleGrant(resource *v2.Resource, member client.User, ent
 
 func (o *orgBuilder) resolveEntitlementRole(en *v2.Entitlement) (string, error) {
 	if en == nil {
-		return "", fmt.Errorf("entitlement is nil")
+		return "", status.Error(codes.InvalidArgument, "entitlement is nil")
 	}
 
 	if en.Resource != nil && en.Resource.Id != nil {
 		if en.Resource.Id.ResourceType != "" && en.Resource.Id.ResourceType != orgResourceType.Id {
-			return "", fmt.Errorf("unexpected entitlement resource type: %s", en.Resource.Id.ResourceType)
+			return "", status.Errorf(codes.InvalidArgument, "unexpected entitlement resource type: %s", en.Resource.Id.ResourceType)
 		}
 		if en.Resource.Id.Resource != "" && en.Resource.Id.Resource != o.orgName {
-			return "", fmt.Errorf("unexpected entitlement organization: %s", en.Resource.Id.Resource)
+			return "", status.Errorf(codes.InvalidArgument, "unexpected entitlement organization: %s", en.Resource.Id.Resource)
 		}
 	}
 
@@ -115,7 +117,7 @@ func (o *orgBuilder) resolveEntitlementRole(en *v2.Entitlement) (string, error) 
 		case memberEntID:
 			return roleMember, nil
 		default:
-			return "", fmt.Errorf("unknown entitlement ID: %s", en.Id)
+			return "", status.Errorf(codes.InvalidArgument, "unknown entitlement ID: %s", en.Id)
 		}
 	}
 
@@ -125,7 +127,7 @@ func (o *orgBuilder) resolveEntitlementRole(en *v2.Entitlement) (string, error) 
 	case entitlementSlugMember:
 		return roleMember, nil
 	default:
-		return "", fmt.Errorf("unknown entitlement slug: %s", en.Slug)
+		return "", status.Errorf(codes.InvalidArgument, "unknown entitlement slug: %s", en.Slug)
 	}
 }
 
@@ -136,10 +138,10 @@ func (o *orgBuilder) resolveGrantRole(grant *v2.Grant) (string, error) {
 
 	if grant.Entitlement != nil && grant.Entitlement.Resource != nil && grant.Entitlement.Resource.Id != nil {
 		if grant.Entitlement.Resource.Id.ResourceType != "" && grant.Entitlement.Resource.Id.ResourceType != orgResourceType.Id {
-			return "", fmt.Errorf("unexpected entitlement resource type: %s", grant.Entitlement.Resource.Id.ResourceType)
+			return "", status.Errorf(codes.InvalidArgument, "unexpected entitlement resource type: %s", grant.Entitlement.Resource.Id.ResourceType)
 		}
 		if grant.Entitlement.Resource.Id.Resource != "" && grant.Entitlement.Resource.Id.Resource != o.orgName {
-			return "", fmt.Errorf("unexpected entitlement organization: %s", grant.Entitlement.Resource.Id.Resource)
+			return "", status.Errorf(codes.InvalidArgument, "unexpected entitlement organization: %s", grant.Entitlement.Resource.Id.Resource)
 		}
 	}
 
@@ -153,7 +155,7 @@ func (o *orgBuilder) resolveGrantRole(grant *v2.Grant) (string, error) {
 	case memberGrantID:
 		return roleMember, nil
 	default:
-		return "", fmt.Errorf("unknown grant ID: %s", grant.Id)
+		return "", status.Errorf(codes.InvalidArgument, "unknown grant ID: %s", grant.Id)
 	}
 }
 
@@ -185,16 +187,16 @@ func (o *orgBuilder) Grants(ctx context.Context, resource *v2.Resource, pToken *
 // Grant implements the entitlement grant operation.
 func (o *orgBuilder) Grant(ctx context.Context, principal *v2.Resource, entitlement *v2.Entitlement) ([]*v2.Grant, annotations.Annotations, error) {
 	if principal == nil || principal.Id == nil {
-		return nil, nil, fmt.Errorf("principal is nil or has nil id")
+		return nil, nil, status.Error(codes.InvalidArgument, "principal is nil or has nil id")
 	}
 	if entitlement == nil {
-		return nil, nil, fmt.Errorf("entitlement is nil")
+		return nil, nil, status.Error(codes.InvalidArgument, "entitlement is nil")
 	}
 	if principal.Id.ResourceType != userResourceType.Id {
-		return nil, nil, fmt.Errorf("cannot grant org role to non-user resource type: %s", principal.Id.ResourceType)
+		return nil, nil, status.Errorf(codes.InvalidArgument, "cannot grant org role to non-user resource type: %s", principal.Id.ResourceType)
 	}
 	if principal.Id.Resource == "" {
-		return nil, nil, fmt.Errorf("principal resource id is empty")
+		return nil, nil, status.Error(codes.InvalidArgument, "principal resource id is empty")
 	}
 
 	role, err := o.resolveEntitlementRole(entitlement)
@@ -208,7 +210,7 @@ func (o *orgBuilder) Grant(ctx context.Context, principal *v2.Resource, entitlem
 		return nil, nil, fmt.Errorf("failed to look up org member %q: %w", username, err)
 	}
 	if member == nil {
-		return nil, nil, fmt.Errorf("user %q is not a member of organization %q", username, o.orgName)
+		return nil, nil, status.Errorf(codes.FailedPrecondition, "user %q is not a member of organization %q", username, o.orgName)
 	}
 
 	if role == roleMember {
@@ -229,19 +231,19 @@ func (o *orgBuilder) Grant(ctx context.Context, principal *v2.Resource, entitlem
 // Revoke implements the entitlement revoke operation.
 func (o *orgBuilder) Revoke(ctx context.Context, grant *v2.Grant) (annotations.Annotations, error) {
 	if grant == nil {
-		return nil, fmt.Errorf("grant is nil")
+		return nil, status.Error(codes.InvalidArgument, "grant is nil")
 	}
 	if grant.Principal == nil || grant.Principal.Id == nil {
-		return nil, fmt.Errorf("grant principal is nil or has nil id")
+		return nil, status.Error(codes.InvalidArgument, "grant principal is nil or has nil id")
 	}
 	if grant.Entitlement == nil {
-		return nil, fmt.Errorf("grant entitlement is nil")
+		return nil, status.Error(codes.InvalidArgument, "grant entitlement is nil")
 	}
 	if grant.Principal.Id.ResourceType != userResourceType.Id {
-		return nil, fmt.Errorf("cannot revoke org role from non-user resource type: %s", grant.Principal.Id.ResourceType)
+		return nil, status.Errorf(codes.InvalidArgument, "cannot revoke org role from non-user resource type: %s", grant.Principal.Id.ResourceType)
 	}
 	if grant.Principal.Id.Resource == "" {
-		return nil, fmt.Errorf("grant principal resource id is empty")
+		return nil, status.Error(codes.InvalidArgument, "grant principal resource id is empty")
 	}
 
 	role, err := o.resolveGrantRole(grant)
@@ -267,7 +269,7 @@ func (o *orgBuilder) Revoke(ctx context.Context, grant *v2.Grant) (annotations.A
 		}
 		return nil, o.client.RemoveUser(ctx, o.orgName, username)
 	default:
-		return nil, fmt.Errorf("unknown org role: %s", role)
+		return nil, status.Errorf(codes.InvalidArgument, "unknown org role: %s", role)
 	}
 }
 

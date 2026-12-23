@@ -141,7 +141,8 @@ func (c *Client) ListUsers(ctx context.Context, orgName string, continuationToke
 	return &response, nil
 }
 
-// GetUser looks up a member of the organization by username.
+// GetUser looks up a member of the organization by username by paginating
+// ListUsers (Pulumi Cloud exposes no single-member GET endpoint).
 func (c *Client) GetUser(ctx context.Context, orgName, username string) (*User, error) {
 	var token string
 	for {
