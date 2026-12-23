@@ -141,6 +141,30 @@ func (c *Client) ListUsers(ctx context.Context, orgName string, continuationToke
 	return &response, nil
 }
 
+// GetUser looks up a member of the organization by username.
+func (c *Client) GetUser(ctx context.Context, orgName, username string) (*User, error) {
+	var token string
+	for {
+		resp, err := c.ListUsers(ctx, orgName, token)
+		if err != nil {
+			return nil, err
+		}
+		for i := range resp.Members {
+			if resp.Members[i].User.GithubLogin == username {
+				member := resp.Members[i]
+				return &member, nil
+			}
+		}
+		if resp.ContinuationToken == "" {
+			return nil, nil
+		}
+		if resp.ContinuationToken == token {
+			return nil, fmt.Errorf("failed to paginate org members: duplicate continuation token")
+		}
+		token = resp.ContinuationToken
+	}
+}
+
 // ListTeams returns a list of all teams in the organization.
 func (c *Client) ListTeams(ctx context.Context, orgName string) ([]Team, error) {
 	reqURL, err := c.buildURL(fmt.Sprintf("orgs/%s/teams", orgName), nil)
